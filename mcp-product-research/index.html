@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How agent apps expose MCP: product research</title>
+<style>
+:root{
+  --bg:#fbfbfa;--card:#fff;--fg:#1d1d1f;--muted:#6b6b70;--line:rgba(0,0,0,.09);--soft:rgba(0,0,0,.035);
+  --blue:#338ad3;--blue-soft:rgba(51,138,211,.12);--green:#2f9e5b;--green-soft:rgba(47,158,91,.12);
+  --amber:#b8720a;--amber-soft:rgba(194,124,14,.13);--red:#c0392b;--red-soft:rgba(192,57,43,.10);
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1b1c1e;--card:#232427;--fg:#f2f2f3;--muted:#a3a3a8;--line:rgba(255,255,255,.09);--soft:rgba(255,255,255,.04);
+  --blue-soft:rgba(51,138,211,.2);--green-soft:rgba(47,158,91,.2);--amber-soft:rgba(194,124,14,.22);--red-soft:rgba(192,57,43,.22);--amber:#e0a040;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Geist",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:1000px;margin:0 auto;padding:40px 24px 80px}
+h1{font-size:28px;letter-spacing:-.02em;margin:0 0 6px}
+h2{font-size:20px;letter-spacing:-.01em;margin:52px 0 8px}
+h3{font-size:16px;margin:0 0 4px}
+p{margin:6px 0}
+a{color:var(--blue)}
+.kicker{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--blue);font-weight:600}
+.lede{color:var(--muted);font-size:16px;max-width:780px}
+code{font-family:var(--mono);font-size:12.5px;background:var(--soft);padding:1px 5px;border-radius:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-top:14px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+tr:last-child td{border-bottom:0}
+.y{color:var(--green);font-weight:600}.n{color:var(--red);font-weight:600}.m{color:var(--amber);font-weight:600}
+.grid{display:grid;gap:12px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
+@media (max-width:760px){.g2,.g3{grid-template-columns:1fr}}
+.product{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}
+.product header{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tag{font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--muted)}
+.tag.local{background:var(--green-soft);color:var(--green)}.tag.cloud{background:var(--blue-soft);color:var(--blue)}.tag.client{background:var(--amber-soft);color:var(--amber)}
+.facts{color:var(--muted);font-size:13.5px;margin-top:6px}
+.shot{margin-top:12px}
+.shot img{width:100%;border-radius:10px;border:1px solid var(--line);display:block}
+.cap{font-size:12.5px;color:var(--muted);margin:6px 2px 0}
+.pending{border:1.5px dashed var(--line);border-radius:10px;padding:26px 12px;text-align:center;color:var(--muted);font-size:13px;margin-top:12px}
+.take{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+@media (max-width:760px){.take{grid-template-columns:1fr}}
+.good,.bad{border-radius:10px;padding:10px 14px;font-size:14px}
+.good{background:var(--green-soft)}.bad{background:var(--red-soft)}
+.good b,.bad b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+.good b{color:var(--green)}.bad b{color:var(--red)}
+.good ul,.bad ul{margin:0;padding-left:18px}.good li,.bad li{margin:3px 0}
+.score{font-size:13px;font-weight:600;margin-left:auto}
+.pattern{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.pattern:last-child{border-bottom:0}
+.pattern .i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700}
+.pattern .i.ok{background:var(--green-soft);color:var(--green)}.pattern .i.no{background:var(--red-soft);color:var(--red)}
+footer{margin-top:56px;color:var(--muted);font-size:13px}
+
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;gap:4px;flex-wrap:wrap;padding:12px 0 10px;margin-top:22px;border-bottom:1px solid var(--line)}
+.tabs button{font:inherit;font-size:14px;font-weight:500;color:var(--muted);background:none;border:0;border-radius:8px;padding:6px 12px;cursor:pointer}
+.tabs button:hover{background:var(--soft);color:var(--fg)}
+.tabs button[aria-selected="true"]{background:var(--blue-soft);color:var(--blue)}
+.tabs .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.panel{display:none}.panel.on{display:block}
+.panel>.product:first-child{margin-top:20px}
+.next{display:flex;justify-content:space-between;margin-top:22px;font-size:14px}
+.next a{text-decoration:none}
+</style>
+</head>
+<body>
+<main>
+<div class="kicker">Product research · 29 Nov 2026</div>
+<h1>How agent apps expose MCP</h1>
+<p class="lede">How T3 Code, Paradev, Conductor, Paseo and Devin let outside AI apps (Claude, ChatGPT, Codex) control them over MCP, with screenshots and our take on each. We looked at where the server runs, how an app signs in, how it's reached from outside, and how the setup feels.</p>
+
+<nav class="tabs" role="tablist"><button role="tab" data-tab="overview">Overview</button><button role="tab" data-tab="my-take">My take</button><button role="tab" data-tab="t3"><span class="dot" style="background:var(--green)"></span>T3 Code</button><button role="tab" data-tab="paradev"><span class="dot" style="background:var(--amber)"></span>Paradev</button><button role="tab" data-tab="conductor"><span class="dot" style="background:var(--amber)"></span>Conductor</button><button role="tab" data-tab="paseo"><span class="dot" style="background:var(--red)"></span>Paseo</button><button role="tab" data-tab="devin"><span class="dot" style="background:var(--red)"></span>Devin</button><button role="tab" data-tab="claude-code"><span class="dot" style="background:var(--green)"></span>Claude Code</button></nav>
+<section class="panel" id="panel-overview" role="tabpanel">
+<h2 style="margin-top:28px">At a glance</h2>
+<p>The best setup today is T3 Code's: a guided "pick your app" wizard, sign-in with your account, and a hosted tunnel so cloud apps like ChatGPT can reach your own machine.</p>
+<div class="card">
+<table>
+<thead><tr><th>Product</th><th>Server runs</th><th>App signs in with</th><th>Reachable from outside</th><th>ChatGPT / claude.ai</th><th>Setup UX</th></tr></thead>
+<tbody>
+<tr><td><b>T3 Code</b></td><td>Your machine</td><td>Own OAuth; approve with T3 account, signed-in browser, or one-time code</td><td>T3 Connect (hosted relay + tunnel)</td><td class="y">Yes</td><td class="y">Best: guided wizard</td></tr>
+<tr><td><b>Paradev</b></td><td>Their cloud</td><td>OAuth 2.1 (org-scoped) or API key</td><td>Cloud server + relay to machines</td><td class="m">In principle</td><td class="m">Docs + CLI; naming confusing</td></tr>
+<tr><td><b>Conductor</b></td><td>Their cloud (cloud workspaces only), plus a "Remote execution MCP" that lets cloud agents run approved commands on your Mac; joining Meta</td><td>OAuth (DCR, PKCE, refresh) or API key</td><td>Cloud only</td><td class="y">Yes, documented</td><td class="m">Docs only; beta</td></tr>
+<tr><td><b>Paseo</b></td><td>Your machine</td><td>Nothing on localhost; optional password</td><td>Encrypted relay, for its own apps only</td><td class="n">No</td><td class="m">On by default, invisible</td></tr>
+<tr><td><b>Devin</b> (as a client)</td><td colspan="2">Connects to servers from Devin's cloud; plugin servers can't run locally</td><td>—</td><td>—</td><td class="n">Localhost fails, only a warning</td></tr>
+</tbody>
+</table>
+</div>
+
+<p class="cap" style="margin-top:8px">Click a product tab for its screenshots and our take.</p>
+<h2>What the big clients require</h2>
+<p>Cloud chat apps can only reach a public HTTPS server, which is why products either host the server or tunnel to the user's machine.</p>
+<div class="card">
+<table>
+<thead><tr><th>Client</th><th>Connects from</th><th>Needs</th><th>Sign-in it supports</th></tr></thead>
+<tbody>
+<tr><td>Claude Code, Codex CLI</td><td>Your machine</td><td>Any URL; <code>localhost</code> fine</td><td>OAuth, loopback callback</td></tr>
+<tr><td><a href="https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp">claude.ai</a> (web, desktop, mobile)</td><td>Anthropic's cloud</td><td>Public HTTPS on port 443</td><td>OAuth with self-registration or published identity (CIMD), PKCE; callback <code>claude.ai/api/mcp/auth_callback</code>. Free plan: one custom connector</td></tr>
+<tr><td><a href="https://developers.openai.com/plugins/build/auth.md">ChatGPT</a></td><td>OpenAI's servers</td><td>Public HTTPS, or OpenAI's Secure MCP Tunnel</td><td>OAuth with CIMD or self-registration, PKCE; no API keys. Plans not confirmed</td></tr>
+<tr><td>Devin</td><td>Devin's cloud</td><td>Public URL</td><td>OAuth</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Patterns: copy or avoid</h2>
+<div class="card">
+  <div class="pattern"><div class="i ok">✓</div><div><b>Start from "which app?"</b>, not "here's a URL". T3's picker turns a protocol task into a one-minute flow.</div></div>
+  <div class="pattern"><div class="i ok">✓</div><div><b>Approve by signing in to your account.</b> T3 asks for the account first and keeps a one-time code as a fallback. It's the least effort for users and still secure.</div></div>
+  <div class="pattern"><div class="i ok">✓</div><div><b>List connected apps with revoke.</b> T3 has "Authorized clients" and Claude Code shows per-server status; users need to see who has access.</div></div>
+  <div class="pattern"><div class="i ok">✓</div><div><b>Read-only vs full access</b> at approval time (T3's scopes). Paradev's all-or-nothing API keys are the counter-example.</div></div>
+  <div class="pattern"><div class="i ok">✓</div><div><b>Standard OAuth with self-registration and PKCE.</b> It's the only thing claude.ai and ChatGPT both accept.</div></div>
+  <div class="pattern"><div class="i no">✕</div><div><b>Saving a config that can't work.</b> Devin accepts a localhost URL it can never reach. Block it, or explain the fix in place.</div></div>
+  <div class="pattern"><div class="i no">✕</div><div><b>No auth on localhost.</b> Paseo trusts every local program, so it can't approve, revoke or audit individual apps.</div></div>
+  <div class="pattern"><div class="i ok">✓</div><div><b>Approve each risky action, visibly.</b> Conductor's remote execution asks before every command on your Mac. But make "always allow" its own explicit setting, not a side effect of one prompt answer.</div></div>
+  <div class="pattern"><div class="i no">✕</div><div><b>Misleading names.</b> <code>paradev mcp</code> isn't Paradev's MCP server.</div></div>
+</div>
+
+
+<div class="next"><span></span><a href="#my-take">My take →</a></div>
+</section>
+<section class="panel" id="panel-my-take" role="tabpanel">
+<div class="product">
+  <header><h3>My take</h3><span class="tag">Hands-on, 29–30 Nov 2026</span></header>
+  <div class="card" style="margin-top:12px">
+    <p>I tried <b>T3 Code</b> and <b>Paseo</b>; both run their MCP server on your own machine. <b>Conductor</b>'s is hosted and only manages its cloud workspaces.</p>
+    <p style="margin-top:10px"><b>Paradev</b> (formerly Superset) is the model to follow: one hosted MCP server manages both your cloud workspaces and your own machines. Its MCP features are on paid plans.</p>
+  </div>
+  <div class="decision" style="border:1px solid var(--blue);background:var(--blue-soft);border-radius:12px;padding:14px 16px;margin-top:16px"><b>Direction we should probably take:</b> follow Paradev and run one cloud MCP server. Every machine, both local and cloud, should be reachable from that single connection.</div>
+<div class="card" style="margin-top:12px"><b>Pricing: gate MCP by plan?</b> We need to decide whether MCP should be a paid feature, as it is in Paradev. My suggestion:
+<table style="margin-top:8px"><thead><tr><th>Plan</th><th>MCP access</th></tr></thead><tbody>
+<tr><td><b>Free</b></td><td>Local MCP, reaching only the machine it runs on</td></tr>
+<tr><td><b>Paid</b></td><td>Cloud MCP, reaching everything: all remote machines and cloud machines</td></tr>
+</tbody></table></div>
+<h3 style="margin-top:22px">T3 Code with ChatGPT</h3>
+  <div class="take">
+    <div class="good"><b>What worked</b><ul>
+      <li>Once connected it worked well: it started threads and read their histories.</li>
+      <li>Clicking a listed thread opened it directly in the T3 desktop app.</li>
+    </ul></div>
+    <div class="bad"><b>Pain points</b><ul>
+      <li>Initial setup wasn't comfortable; connecting chatgpt.com needed troubleshooting, with no clear docs.</li>
+      <li>Starting a thread blocks the chat ("Waiting for thread completion") until the thread replies. It should hand back right away: "Started, I'll let you know when it replies."</li>
+    </ul></div>
+  </div>
+  <div class="shot"><a href="mcp-research/t3-chatgpt-waiting.png" target="_blank"><img src="mcp-research/t3-chatgpt-waiting.png" alt="ChatGPT using T3 Code's MCP: answers about the ao repository, then shows Waiting for thread completion"></a><p class="cap">ChatGPT stuck on "Waiting for thread completion" after T3 started a thread.</p></div>
+</div>
+<div class="next"><a href="#overview">← Overview</a><a href="#t3">T3 Code →</a></div>
+</section>
+<section class="panel" id="panel-t3" role="tabpanel">
+<!-- T3 -->
+<div class="product">
+  <header><h3>T3 Code</h3><span class="tag local">Local server + hosted tunnel</span><span class="score y">Best in class</span></header>
+  <p class="facts">Server on your machine (<code>127.0.0.1:3773/mcp</code>). Own OAuth server, scopes <code>orchestration:read</code> / <code>operate</code>. Remote through T3 Connect, a hosted relay plus a Cloudflare tunnel, giving a public <code>…t3coderelay.com/mcp</code> address. Sign-ins last 30 days.</p>
+  <div class="grid g2">
+    <div class="shot"><a href="mcp-research/t3-sharing-access.png" target="_blank"><img src="mcp-research/t3-sharing-access.png" alt="T3 Code Settings, Sharing and access: version and local address, network access, Tailscale HTTPS, T3 Connect tunnel connected with 1 of 3 tunnels in use, publish agent activity, hold webhooks while offline, require approval for new devices, permissions"></a><p class="cap">Settings → Sharing &amp; access. One page holds the local address, the tunnel status and limits, and approval rules.</p></div>
+    <div class="shot"><a href="mcp-research/t3-mcp-wizard-pick-app.png" target="_blank"><img src="mcp-research/t3-mcp-wizard-pick-app.png" alt="T3 Code dialog: Use T3 Code in another app (MCP), step 1 App: which app? Poke, Claude, ChatGPT, Grok Bot, Muse, Instinct, OpenClaw, Hermes Agent, Something else"></a><p class="cap">"Use in another app (MCP)": step 1 picks the app, step 2 connects it.</p></div>
+  </div>
+  <div class="grid g2"><div class="shot"><a href="mcp-research/t3-mcp-wizard-connect-chatgpt.png" target="_blank"><img src="mcp-research/t3-mcp-wizard-connect-chatgpt.png" alt="T3 Code MCP dialog step 2 Connect: Copy URL and open ChatGPT, URL https://prod-…t3coderelay.com/mcp, approve with your T3 Connect account, Set up another way, Manage access, Done"></a><p class="cap">Step 2 for ChatGPT: one button copies the public relay URL and opens ChatGPT; approval happens with the T3 Connect account.</p></div><div></div></div>
+  <div class="take">
+    <div class="good"><b>What works</b><ul>
+      <li>Starts from the user's goal ("which app?"), not from protocol words like URL or OAuth.</li>
+      <li>One button copies the URL and opens ChatGPT.</li>
+      <li>Approve with your account: no codes to type in the common case.</li>
+      <li>Tunnel status, connections and limits ("1 of 3 tunnels") are visible.</li>
+      <li>"Authorized clients" list with revoke, plus "Require approval for new devices".</li>
+    </ul></div>
+    <div class="bad"><b>What doesn't</b><ul>
+      <li>Dense settings page: tunnel, webhooks, mobile and permissions all mixed together.</li>
+      <li>Tunnel count is a paid limit (3 free), shown next to security settings.</li>
+      <li>The app picker hides the plain URL until step 2, so power users click more.</li>
+    </ul></div>
+  </div>
+</div>
+
+<div class="next"><a href="#my-take">← My take</a><a href="#paradev">Paradev →</a></div>
+</section>
+<section class="panel" id="panel-paradev" role="tabpanel">
+<!-- Paradev -->
+<div class="product">
+  <header><h3>Paradev (formerly Superset)</h3><span class="tag cloud">Cloud server</span><span class="score m">Capable, confusing</span></header>
+  <p class="facts">Hosted MCP at <code>api.superset.sh/mcp</code>; tools for workspaces, agents, terminals, tasks, automations and hosts. It reaches each machine through its relay, using OAuth 2.1 scoped to the organization or a <code>sk_live_</code> API key. <a href="https://docs.paradev.com/mcp-server">Docs</a>.</p>
+  <div class="grid g3"><div class="shot"><a href="mcp-research/paradev-use-anywhere.png" target="_blank"><img src="mcp-research/paradev-use-anywhere.png" alt="Paradev sidebar popover Use Paradev anywhere: Mobile, Cloud, CLI, Self-hosted"></a><p class="cap">"Use Paradev anywhere": Mobile, Cloud, CLI, Self-hosted. No MCP entry here.</p></div><div class="shot"><a href="mcp-research/paradev-api-keys.png" target="_blank"><img src="mcp-research/paradev-api-keys.png" alt="Paradev Settings API keys: Manage keys for MCP server access and external integrations like Claude Desktop or Claude Code; No API keys yet; Generate key"></a><p class="cap">Settings → API Keys: the only in-app MCP surface. Keys, not per-app sign-in.</p></div><div class="shot"><a href="mcp-research/paradev-mcp-docs.png" target="_blank"><img src="mcp-research/paradev-mcp-docs.png" alt="Paradev docs page Paradev MCP Server: server at https://api.superset.sh/mcp, setup tabs for Claude Code, Codex, Gemini CLI and more"></a><p class="cap">Setup lives in the docs: tabs per client with the <code>claude mcp add</code> line.</p></div></div>
+  <div class="take">
+    <div class="good"><b>What works</b><ul>
+      <li>One cloud URL works from anywhere, including other machines and cloud agents.</li>
+      <li>Broad tool set: it can drive the whole app.</li>
+      <li>API keys for headless use.</li>
+    </ul></div>
+    <div class="bad"><b>What doesn't</b><ul>
+      <li><code>paradev mcp</code> is a client for your plugins, not the server, so the name sends people the wrong way.</li>
+      <li>API keys "grant full access to your organization", with no read-only level.</li>
+      <li>Every call goes through their cloud, even for your own machine.</li>
+      <li>The in-app "Use Paradev anywhere" menu doesn't mention MCP; setup is only in docs and API Keys.</li>
+    </ul></div>
+  </div>
+</div>
+
+<div class="next"><a href="#t3">← T3 Code</a><a href="#conductor">Conductor →</a></div>
+</section>
+<section class="panel" id="panel-conductor" role="tabpanel">
+<!-- Conductor -->
+<div class="product">
+  <header><h3>Conductor</h3><span class="tag cloud">Cloud server, cloud workspaces only</span><span class="score m">Clean, narrow</span></header>
+  <p class="facts">Hosted MCP at <code>api.conductor.build/mcp</code> (beta): workspaces, sessions, messages and read-only SQL over transcripts. OAuth with dynamic registration, PKCE and refresh tokens, scope <code>mcp:tools</code>; or an API key. Setup steps for Claude Code, ChatGPT, Cursor and Codex. <a href="https://www.conductor.build/docs/api/mcp">Docs</a>.</p>
+  <div class="shot"><a href="mcp-research/conductor-mcp-docs.png" target="_blank"><img src="mcp-research/conductor-mcp-docs.png" alt="Conductor docs page Conductor MCP server: hosted at https://api.conductor.build/mcp, Streamable HTTP, OAuth sign-in and approve, beta notice, connect with an agent prompt, ChatGPT steps"></a><p class="cap">No MCP screen in the Mac app: setup is a docs page with a copy-paste agent prompt and per-client steps (ChatGPT first). The banner reads "Conductor is joining Meta".</p></div><div class="shot"><a href="mcp-research/conductor-remote-execution-mcp.png" target="_blank"><img src="mcp-research/conductor-remote-execution-mcp.png" alt="Conductor Settings, Advanced: Remote execution MCP on, letting remote agents request approved one-shot commands on this Mac, each needing approval; Always allow local commands off, turned on by choosing Yes always"></a><p class="cap">Settings → Advanced: "Remote execution MCP" lets cloud agents ask to run one-off commands on this Mac, each approved by you. Choosing "Yes always" once flips on "Always allow local commands".</p></div>
+  <div class="take">
+    <div class="good"><b>What works</b><ul>
+      <li>Standard OAuth that every big client accepts, with refresh tokens.</li>
+      <li>Copy-paste setup per client, ChatGPT included.</li>
+      <li>Read-only SQL over transcripts is a clever "ask anything" escape hatch.</li>
+      <li>Remote execution asks before each command, and the setting says so plainly.</li>
+    </ul></div>
+    <div class="bad"><b>What doesn't</b><ul>
+      <li>Outside apps can only drive cloud workspaces. The Mac's own MCP role runs the other way: cloud agents run commands on it ("Remote execution MCP").</li>
+      <li>Beta: "tools and input shapes may change".</li>
+      <li>No in-app screen for connecting ChatGPT or Claude: that setup is docs-only.</li>
+      <li>One "Yes always" click silently enables "Always allow local commands" for every later remote command, a big permission change hidden behind a prompt answer.</li>
+      <li>Its site announces "Conductor is joining Meta", so the product's future is uncertain.</li>
+    </ul></div>
+  </div>
+</div>
+
+<div class="next"><a href="#paradev">← Paradev</a><a href="#paseo">Paseo →</a></div>
+</section>
+<section class="panel" id="panel-paseo" role="tabpanel">
+<!-- Paseo -->
+<div class="product">
+  <header><h3>Paseo</h3><span class="tag local">Local only</span><span class="score n">Simple, exposed</span></header>
+  <p class="facts">Server on your machine at <code>127.0.0.1:6767/mcp/agents</code>, mainly a fallback for agents Paseo itself runs. No sign-in on localhost; optional password when exposed. Phones use an end-to-end encrypted relay that carries Paseo's own protocol, not MCP. <a href="https://paseo.sh/docs/security">Docs</a>.</p>
+  <div class="grid g2"><div class="shot"><a href="mcp-research/paseo-tools-prompts.png" target="_blank"><img src="mcp-research/paseo-tools-prompts.png" alt="Paseo Settings Tools and prompts: system prompt, Enable Paseo tools on, Browser tools off, Paseo skills on"></a><p class="cap">Tools &amp; prompts: "Enable Paseo tools" is one toggle. Nothing about which outside apps may connect.</p></div><div class="shot"><a href="mcp-research/paseo-daemon.png" target="_blank"><img src="mcp-research/paseo-daemon.png" alt="Paseo Settings Daemon: Online, localhost:6767, v0.18.1, status running, manage built-in daemon, log file, stop daemon"></a><p class="cap">Daemon: online at <code>localhost:6767</code>, with no access or sign-in settings.</p></div></div>
+  <div class="take">
+    <div class="good"><b>What works</b><ul>
+      <li>Zero setup: Claude Code just connects.</li>
+      <li>Large tool set: agents, workspaces, terminals, schedules, permissions.</li>
+      <li>Strong relay design for phones (Noise handshake, untrusted relay).</li>
+    </ul></div>
+    <div class="bad"><b>What doesn't</b><ul>
+      <li>Any program on the machine can drive every agent: no per-app approval or revoke.</li>
+      <li>The Daemon page shows the port but gives no "connect another app" help.</li>
+      <li>No path for ChatGPT, claude.ai or other cloud apps.</li>
+      <li>No identity per caller, so there's no audit of which app did what.</li>
+    </ul></div>
+  </div>
+</div>
+
+<div class="next"><a href="#conductor">← Conductor</a><a href="#devin">Devin →</a></div>
+</section>
+<section class="panel" id="panel-devin" role="tabpanel">
+<!-- Devin -->
+<div class="product">
+  <header><h3>Devin (as an MCP client)</h3><span class="tag client">Client, cloud-first</span><span class="score n">Fails on localhost</span></header>
+  <p class="facts">"Add MCP" saves the server into a plugin that syncs to Devin's cloud, and Devin's servers make the connection. "Execution location: session machine" exists only for admin-added standalone servers, not plugin ones. We tried a local server at <code>http://localhost:3501/mcp</code>.</p>
+  <div class="grid g2">
+    <div class="shot"><a href="mcp-research/devin-loopback-url.png" target="_blank"><img src="mcp-research/devin-loopback-url.png" alt="Devin MCP page: Auth missing, Loopback URL warning, three errors saying the server address is not reachable from Devin's backend"></a><p class="cap">A "Loopback URL" warning, then three "not reachable from Devin's backend" errors.</p></div>
+    <div class="shot"><a href="mcp-research/devin-cannot-list-tools.png" target="_blank"><img src="mcp-research/devin-cannot-list-tools.png" alt="Devin MCP page: execution location Automatic, greyed out; couldn't list the tools, not reachable from Devin's backend"></a><p class="cap">Execution location is greyed out and the tools can't be listed.</p></div>
+  </div>
+  <div class="take">
+    <div class="good"><b>What works</b><ul>
+      <li>It warns about loopback URLs before you hit the error.</li>
+      <li>One page shows auth, secrets, connection, tools and metadata.</li>
+    </ul></div>
+    <div class="bad"><b>What doesn't</b><ul>
+      <li>Lets you save a server it can never reach, then shows repeated toasts.</li>
+      <li>The fix ("Execution location") is greyed out with no explanation of why.</li>
+      <li>"Add MCP" sits under plugins, so you're editing a plugin's <code>.mcp.json</code> without realising.</li>
+    </ul></div>
+  </div>
+</div>
+
+<div class="next"><a href="#paseo">← Paseo</a><a href="#claude-code">Claude Code →</a></div>
+</section>
+<section class="panel" id="panel-claude-code" role="tabpanel">
+<!-- Claude Code -->
+<div class="product">
+  <header><h3>Claude Code (as an MCP client)</h3><span class="tag client">Client, runs locally</span><span class="score y">Smooth</span></header>
+  <p class="facts">Runs on your machine, so <code>localhost</code> servers work. <code>/mcp</code> → Authenticate opens the browser, and the server's own sign-in page approves it. Picks up servers' instructions and renders links in results.</p>
+  <div class="shot"><a href="mcp-research/claude-code-mcp-sessions.png" target="_blank"><img src="mcp-research/claude-code-mcp-sessions.png" alt="Claude Code signed in to a local MCP server lists a project and its sessions in a table with clickable names"></a><p class="cap">Signed in, then two tool calls answered "list my projects and sessions" in about 12 seconds.</p></div>
+  <div class="take">
+    <div class="good"><b>What works</b><ul>
+      <li>OAuth sign-in from the terminal, with the URL shown if the browser doesn't open.</li>
+      <li>Clear status per server: "needs sign-in", "connected", tool counts.</li>
+    </ul></div>
+    <div class="bad"><b>What doesn't</b><ul>
+      <li>Newer protocol version first, then fallback: one rejected request per connect, which shows up in server logs.</li>
+    </ul></div>
+  </div>
+</div>
+
+<div class="next"><a href="#devin">← Devin</a><span></span></div>
+</section>
+<footer>Sources: T3 Code <a href="https://github.com/pingdotgg/t3code/blob/main/docs/user/outside-agents.md">outside agents</a> and <a href="https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md">remote access</a>; <a href="https://docs.paradev.com/mcp-server">Paradev MCP</a>; <a href="https://www.conductor.build/docs/api/mcp">Conductor MCP</a>; <a href="https://paseo.sh/docs/security">Paseo security</a> and <a href="https://paseo.sh/docs/mcp">MCP</a>; <a href="https://docs.devin.ai/product-guides/plugin-mcp-setups.md">Devin plugin MCP</a>; <a href="https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp">claude.ai connectors</a>; <a href="https://developers.openai.com/plugins/build/auth.md">ChatGPT auth</a>. Screenshots taken on 29 Nov 2026 on a Mac; T3's local address and Paseo's were checked directly.</footer>
+</main>
+<script>
+(function(){
+  var ids=[].map.call(document.querySelectorAll('.tabs button'),function(b){return b.dataset.tab});
+  function show(id){ if(ids.indexOf(id)<0) id='overview';
+    document.querySelectorAll('.panel').forEach(function(p){p.classList.toggle('on',p.id==='panel-'+id)});
+    document.querySelectorAll('.tabs button').forEach(function(b){b.setAttribute('aria-selected',b.dataset.tab===id)});
+  }
+  document.querySelectorAll('.tabs button').forEach(function(b){b.addEventListener('click',function(){history.replaceState(null,'','#'+b.dataset.tab);show(b.dataset.tab);window.scrollTo({top:0})})});
+  window.addEventListener('hashchange',function(){show(location.hash.slice(1));window.scrollTo({top:0})});
+  show(location.hash.slice(1));
+})();
+</script>
+</body>
+</html>
